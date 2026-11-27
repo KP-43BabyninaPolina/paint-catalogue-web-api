@@ -1,9 +1,7 @@
-﻿using AutoMapper;
-using Microsoft.AspNetCore.Mvc;
-using PaintCatalogue_WebAPI.DataModel.Entities;
+﻿using Microsoft.AspNetCore.Mvc;
 using PaintCatalogue_WebAPI.Dtos.Brand;
 using PaintCatalogue_WebAPI.Dtos.Paint;
-using PaintCatalogue_WebAPI.Storage.Contracts;
+using PaintCatalogue_WebAPI.Services.Contracts;
 
 namespace PaintCatalogue_WebAPI.Controllers;
 
@@ -12,15 +10,11 @@ namespace PaintCatalogue_WebAPI.Controllers;
 [Produces("application/json")]
 public class BrandController : ControllerBase
 {
-    private readonly IMapper _mapper;
-    private readonly IBrandRepository _brands;
-    private readonly IPaintRepository _paints;
-    
-    public BrandController(IMapper mapper, IBrandRepository brands, IPaintRepository paints)
+    private readonly IBrandService _brandService;
+
+    public BrandController(IBrandService brandService)
     {
-        _mapper = mapper;
-        _brands = brands;
-        _paints = paints;
+        _brandService = brandService;
     }
 
     /// <summary>
@@ -31,12 +25,7 @@ public class BrandController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<IEnumerable<BrandOutputDto>>> Get()
     {
-        // Замінити на ToListAsync() з _mapper.ProjectTo
-        // коли in-memory сховище буде повністю замінене на Entity Framework Core.
-        // Наразі використовується ToList() для сумісності з локальним List<Brand>.
-        var brandsEntities = _brands.GetAll().ToList();
-        var result = _mapper.Map<IEnumerable<BrandOutputDto>>(brandsEntities);
-    
+        var result = await _brandService.GetAllAsync();
         return Ok(result);
     }
 
@@ -51,10 +40,10 @@ public class BrandController : ControllerBase
     [ApiConventionMethod(typeof(DefaultApiConventions), nameof(DefaultApiConventions.Get))]
     public async Task<ActionResult<BrandOutputDto>> Get(int id)
     {
-        var brand = await _brands.FindAsync(id);
+        var brand = await _brandService.GetByIdAsync(id);
         if (brand is null) return NotFound();
 
-        return Ok(_mapper.Map<BrandOutputDto>(brand));
+        return Ok(brand);
     }
 
     /// <summary>
@@ -68,12 +57,13 @@ public class BrandController : ControllerBase
     [ApiConventionMethod(typeof(DefaultApiConventions), nameof(DefaultApiConventions.Get))]
     public async Task<ActionResult<IEnumerable<PaintOutputDto>>> GetPaints(int id)
     {
-        var noBrand = await _brands.FindAsync(id) is null;
-        if (noBrand) return NotFound(new { Error = $"Brand with ID {id} is not found." });
+        var result = await _brandService.GetPaintsByBrandIdAsync(id);
+        if (!result.IsSuccess)
+        {
+            return NotFound(new { Error = result.ErrorMessage });
+        }
 
-        var paintsOfBrand = await _paints.GetByBrandIdAsync(id);
-
-        return Ok(_mapper.Map<IEnumerable<PaintOutputDto>>(paintsOfBrand));
+        return Ok(result.Data);
     }
 
     /// <summary>
@@ -87,11 +77,8 @@ public class BrandController : ControllerBase
     [ApiConventionMethod(typeof(DefaultApiConventions), nameof(DefaultApiConventions.Post))]
     public async Task<ActionResult<BrandOutputDto>> Create([FromBody] BrandCreateDto newBrandDto)
     {
-        var brandEntity = _mapper.Map<Brand>(newBrandDto);
-        await _brands.AddAsync(brandEntity);
-
-        var outputDto = _mapper.Map<BrandOutputDto>(brandEntity);
-        return CreatedAtAction(nameof(Get), new { id = outputDto.Id }, outputDto);
+        var result = await _brandService.CreateAsync(newBrandDto);
+        return CreatedAtAction(nameof(Get), new { id = result.Data!.Id }, result.Data);
     }
 
     /// <summary>
@@ -109,16 +96,13 @@ public class BrandController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<BrandOutputDto>> Update(int id, [FromBody] BrandCreateDto updatedBrandDto)
     {
-        var brand = await _brands.FindAsync(id);
-        if (brand is null)
+        var result = await _brandService.UpdateAsync(id, updatedBrandDto);
+        if (!result.IsSuccess)
         {
-            return NotFound(new { Error = $"Brand with ID {id} is not found." });
+            return NotFound(new { Error = result.ErrorMessage });
         }
 
-        _mapper.Map(updatedBrandDto, brand);
-        await _brands.UpdateAsync(brand);
-
-        return Ok(_mapper.Map<BrandOutputDto>(brand));
+        return Ok(result.Data);
     }
 
     /// <summary>
@@ -134,16 +118,14 @@ public class BrandController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id)
     {
-        var brand = await _brands.FindAsync(id);
-        if (brand is null) return NotFound();
-
-        var linkedPaints = await _paints.GetByBrandIdAsync(id);
-        if (linkedPaints.Any())
+        var result = await _brandService.DeleteAsync(id);
+        if (!result.IsSuccess)
         {
-            return Conflict(new { Error = "Cannot delete brand with paint records." });
+            return result.StatusCode == StatusCodes.Status409Conflict
+                ? Conflict(new { Error = result.ErrorMessage })
+                : NotFound();
         }
 
-        await _brands.DeleteAsync(brand);
         return NoContent();
     }
 
@@ -157,16 +139,12 @@ public class BrandController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteAll()
     {
-        // Замінити на AnyAsync()
-        // коли in-memory сховище буде повністю замінене на Entity Framework Core.
-        // Наразі використовується ToList() для сумісності з локальним List<Brand>.
-        var hasPaints = _paints.GetAll().ToList().Any();
-        if (hasPaints)
+        var result = await _brandService.DeleteAllAsync();
+        if (!result.IsSuccess)
         {
-            return Conflict(new { Error = "Cannot delete all brands: the paint catalogue is not empty." });
+            return Conflict(new { Error = result.ErrorMessage });
         }
 
-        await _brands.DeleteAllAsync();
         return NoContent();
     }
 }

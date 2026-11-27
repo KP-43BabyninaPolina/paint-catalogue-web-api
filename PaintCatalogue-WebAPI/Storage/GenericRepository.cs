@@ -1,16 +1,18 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PaintCatalogue_WebAPI.DataModel;
+using PaintCatalogue_WebAPI.DataModel.Entities;
 using PaintCatalogue_WebAPI.Storage.Contracts;
 
 namespace PaintCatalogue_WebAPI.Storage;
 
-internal class GenericRepository<TEntity, TKey> : IGenericRepository<TEntity, TKey> where TEntity : class
+internal class GenericRepository<TEntity, TKey> : IGenericRepository<TEntity, TKey> 
+    where TEntity : class, IEntity<TKey>
 {
     protected readonly DataModelContext _context;
 
     protected GenericRepository(DataModelContext context) => _context = context;
 
-    public virtual IQueryable<TEntity> GetAll() => _context.Set<TEntity>();
+    public virtual IQueryable<TEntity> GetAll() => _context.Set<TEntity>().OrderBy(e => e.Id);
 
     public virtual Task<TEntity?> FindAsync(TKey key) => _context.Set<TEntity>().FindAsync(key).AsTask();
 

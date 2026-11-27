@@ -2,7 +2,7 @@
 
 namespace PaintCatalogue_WebAPI.DataModel.Entities;
 
-public class Paint
+public class Paint : IEntity<int>
 {
     public int Id { get; set; }
     

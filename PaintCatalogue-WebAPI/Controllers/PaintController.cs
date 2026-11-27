@@ -1,8 +1,6 @@
-﻿using AutoMapper;
-using Microsoft.AspNetCore.Mvc;
-using PaintCatalogue_WebAPI.DataModel.Entities;
+﻿using Microsoft.AspNetCore.Mvc;
 using PaintCatalogue_WebAPI.Dtos.Paint;
-using PaintCatalogue_WebAPI.Storage.Contracts;
+using PaintCatalogue_WebAPI.Services.Contracts;
 
 namespace PaintCatalogue_WebAPI.Controllers;
 
@@ -11,15 +9,11 @@ namespace PaintCatalogue_WebAPI.Controllers;
 [Produces("application/json")]
 public class PaintController : ControllerBase
 {
-    private readonly IMapper _mapper;
-    private readonly IPaintRepository _paints;
-    private readonly IBrandRepository _brands;
-    
-    public PaintController(IMapper mapper, IPaintRepository paints, IBrandRepository brands)
+    private readonly IPaintService _paintService;
+
+    public PaintController(IPaintService paintService)
     {
-        _mapper = mapper;
-        _paints = paints;
-        _brands = brands;
+        _paintService = paintService;
     }
 
     /// <summary>
@@ -31,12 +25,7 @@ public class PaintController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<IEnumerable<PaintOutputDto>>> Get()
     {
-        // Замінити на ToListAsync() з _mapper.ProjectTo
-        // коли in-memory сховище буде повністю замінене на Entity Framework Core.
-        // Наразі використовується ToList() для сумісності з локальним List<Paint>.
-        var paintsEntities = _paints.GetAll().ToList();
-        var result = _mapper.Map<IEnumerable<PaintOutputDto>>(paintsEntities);
-        
+        var result = await _paintService.GetAllAsync();
         return Ok(result);
     }
 
@@ -51,10 +40,10 @@ public class PaintController : ControllerBase
     [ApiConventionMethod(typeof(DefaultApiConventions), nameof(DefaultApiConventions.Get))]
     public async Task<ActionResult<PaintOutputDto>> Get(int id)
     {
-        var paint = await _paints.FindAsync(id);
-        if (paint == null) return NotFound();
+        var paint = await _paintService.GetByIdAsync(id);
+        if (paint is null) return NotFound();
 
-        return Ok(_mapper.Map<PaintOutputDto>(paint));
+        return Ok(paint);
     }
 
     /// <summary>
@@ -70,23 +59,13 @@ public class PaintController : ControllerBase
     [ApiConventionMethod(typeof(DefaultApiConventions), nameof(DefaultApiConventions.Post))]
     public async Task<ActionResult<PaintOutputDto>> Create([FromBody] PaintCreateDto newPaintDto)
     {
-        var brand = await _brands.FindAsync(newPaintDto.BrandId);
-        if (brand is null)
+        var result = await _paintService.CreateAsync(newPaintDto);
+        if (!result.IsSuccess)
         {
-            return BadRequest(new
-            {
-                Error = $"Brand with ID {newPaintDto.BrandId} is not found. " +
-                        $"Paint must belong to an existing brand."
-            });
+            return BadRequest(new { Error = result.ErrorMessage });
         }
 
-        var paintEntity = _mapper.Map<Paint>(newPaintDto);
-        paintEntity.Brand = brand;
-        
-        await _paints.AddAsync(paintEntity);
-
-        var outputDto = _mapper.Map<PaintOutputDto>(paintEntity);
-        return CreatedAtAction(nameof(Get), new { id = outputDto.Id }, outputDto);
+        return CreatedAtAction(nameof(Get), new { id = result.Data!.Id }, result.Data);
     }
 
     /// <summary>
@@ -106,28 +85,15 @@ public class PaintController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PaintOutputDto>> Update(int id, [FromBody] PaintCreateDto updatedPaintDto)
     {
-        var paint = await _paints.FindAsync(id);
-        if (paint is null)
+        var result = await _paintService.UpdateAsync(id, updatedPaintDto);
+        if (!result.IsSuccess)
         {
-            return NotFound(new { Error = $"Paint with ID {id} is not found." });
+            return result.StatusCode == StatusCodes.Status404NotFound
+                ? NotFound(new { Error = result.ErrorMessage })
+                : BadRequest(new { Error = result.ErrorMessage });
         }
 
-        var brand = await _brands.FindAsync(updatedPaintDto.BrandId);
-        if (brand is null)
-        {
-            return BadRequest(new
-            {
-                Error = $"Brand with ID {updatedPaintDto.BrandId} is not found. " +
-                        $"Paint must belong to an existing brand."
-            });
-        }
-
-        _mapper.Map(updatedPaintDto, paint);
-        paint.Brand = brand;
-        
-        await _paints.UpdateAsync(paint);
-        
-        return Ok(_mapper.Map<PaintOutputDto>(paint));
+        return Ok(result.Data);
     }
 
     /// <summary>
@@ -141,13 +107,12 @@ public class PaintController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
-        var paint = await _paints.FindAsync(id);
-        if (paint is null)
+        var result = await _paintService.DeleteAsync(id);
+        if (!result.IsSuccess)
         {
             return NotFound();
         }
 
-        await _paints.DeleteAsync(paint);
         return NoContent();
     }
 
@@ -159,7 +124,7 @@ public class PaintController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteAll()
     {
-        await _paints.DeleteAllAsync();
+        await _paintService.DeleteAllAsync();
         return NoContent();
     }
 }

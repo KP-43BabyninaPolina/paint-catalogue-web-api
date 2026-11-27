@@ -1,6 +1,6 @@
 ﻿namespace PaintCatalogue_WebAPI.DataModel.Entities;
 
-public class Brand
+public class Brand : IEntity<int>
 {
     public int Id { get; set; }
 
