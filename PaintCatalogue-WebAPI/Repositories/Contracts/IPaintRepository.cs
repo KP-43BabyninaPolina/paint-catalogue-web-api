@@ -1,6 +1,6 @@
 ﻿using PaintCatalogue_WebAPI.DataModel.Entities;
 
-namespace PaintCatalogue_WebAPI.Storage.Contracts;
+namespace PaintCatalogue_WebAPI.Repositories.Contracts;
 
 public interface IPaintRepository : IGenericRepository<Paint, int>
 {

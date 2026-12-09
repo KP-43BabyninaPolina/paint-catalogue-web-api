@@ -37,3 +37,6 @@ Desktop.ini
 *.db
 *.db-shm 
 *.db-wal
+
+# Log files
+logs/

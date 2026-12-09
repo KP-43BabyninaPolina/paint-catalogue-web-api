@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using PaintCatalogue_WebAPI.Dtos.Brand;
 
-namespace PaintCatalogue_WebAPI.Validators;
+namespace PaintCatalogue_WebAPI.Dtos.Validators;
 
 public class BrandValidator : AbstractValidator<BrandCreateDto>
 {

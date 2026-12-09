@@ -1,11 +1,5 @@
-using System.Reflection;
-using PaintCatalogue_WebAPI.Validators;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.OpenApi;
-using PaintCatalogue_WebAPI.DataModel;
 using PaintCatalogue_WebAPI.Extensions;
-using SharpGrip.FluentValidation.AutoValidation.Mvc.Extensions;
+using Serilog;
 
 namespace PaintCatalogue_WebAPI;
 
@@ -15,42 +9,25 @@ public static class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
+        builder.Logging.ClearProviders();
+        builder.Host.UseSerilog((context, config) =>
+            config.ReadFrom.Configuration(context.Configuration));
+
         builder.Services.AddControllers();
-        builder.Services.AddCatalogueServices();
-        
         builder.Services.AddDistributedMemoryCache();
-        
-        builder.Services.AddDbContext<DataModelContext>(contextOptions =>
-            contextOptions.UseSqlite("Data Source=paint_catalogue.db"));
-        builder.Services.AddRepositories();
-        builder.Services.AddAutoMapper(cfg => { }, Assembly.GetExecutingAssembly());
-        
-        builder.Services.AddValidatorsFromAssemblyContaining<PaintValidator>();
-        builder.Services.AddFluentValidationAutoValidation();
-
-        builder.Services.AddOpenApi(options =>
-        {
-            options.AddDocumentTransformer((document, _, _) =>
-            {
-                document.Info = new OpenApiInfo
-                {
-                    Version = "v1",
-                    Title = "Paint Catalogue API",
-                    Description = "An ASP.NET Core RESTful API for cataloging art paints, brands, " +
-                                  "and their specific properties."
-                };
-
-                return Task.CompletedTask;
-            });
-        });
+        builder.Services.AddValidatedOptions();
+        builder.Services.AddCataloguePersistence(builder.Configuration);
+        builder.Services.AddCatalogueServices();
+        builder.Services.AddCatalogueMappingAndValidation();
+        builder.Services.AddCatalogueExceptionHandling();
+        builder.Services.AddCatalogueOpenApi();
 
         var app = builder.Build();
 
-        if (app.Environment.IsDevelopment())
-        {
-            app.MapOpenApi();
-            app.UseSwaggerUI(options => { options.SwaggerEndpoint("/openapi/v1.json", "v1"); });
-        }
+        app.UseExceptionHandler();
+        app.UseSerilogRequestLogging();
+        app.UseCatalogueOpenApi();
+        app.UseCatalogueAccessControl();
 
         app.MapControllers();
 

@@ -1,4 +1,4 @@
-﻿namespace PaintCatalogue_WebAPI.Storage.Contracts;
+﻿namespace PaintCatalogue_WebAPI.Repositories.Contracts;
 
 public interface IGenericRepository<TEntity, TKey> where TEntity : class
 {
