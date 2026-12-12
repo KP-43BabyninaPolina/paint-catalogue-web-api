@@ -4,6 +4,9 @@ namespace PaintCatalogue_WebAPI.Extensions;
 
 public static class CatalogueMiddlewareExtensions
 {
+    public static IApplicationBuilder UseCatalogueCors(this IApplicationBuilder app) =>
+        app.UseCors(CatalogueServiceCollectionExtensions.FrontendCorsPolicy);
+    
     public static IApplicationBuilder UseCatalogueAccessControl(this IApplicationBuilder app) =>
         app.UseMiddleware<CatalogueAccessMiddleware>();
     

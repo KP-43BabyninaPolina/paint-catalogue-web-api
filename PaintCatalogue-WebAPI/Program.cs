@@ -21,12 +21,14 @@ public static class Program
         builder.Services.AddCatalogueMappingAndValidation();
         builder.Services.AddCatalogueExceptionHandling();
         builder.Services.AddCatalogueOpenApi();
-
+        builder.Services.AddCatalogueCors(builder.Configuration);
+        
         var app = builder.Build();
 
         app.UseExceptionHandler();
         app.UseSerilogRequestLogging();
         app.UseCatalogueOpenApi();
+        app.UseCatalogueCors();
         app.UseCatalogueAccessControl();
 
         app.MapControllers();

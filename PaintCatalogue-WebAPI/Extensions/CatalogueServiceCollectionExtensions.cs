@@ -18,6 +18,32 @@ namespace PaintCatalogue_WebAPI.Extensions;
 
 public static class CatalogueServiceCollectionExtensions
 {
+    internal const string FrontendCorsPolicy = "FrontendCorsPolicy";
+    
+    public static IServiceCollection AddCatalogueCors(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var allowedOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+        if (allowedOrigins is null || allowedOrigins.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "CORS configuration 'Cors:AllowedOrigins' is missing or empty in configuration.");
+        }
+
+        services.AddCors(options =>
+        {
+            options.AddPolicy(FrontendCorsPolicy, policy =>
+            {
+                policy.WithOrigins(allowedOrigins)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod();
+            });
+        });
+
+        return services;
+    }
+    
     public static IServiceCollection AddCataloguePersistence(
         this IServiceCollection services,
         IConfiguration configuration)

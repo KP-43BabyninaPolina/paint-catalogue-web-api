@@ -1,0 +1,132 @@
+﻿import { useCallback, useEffect, useState } from 'react';
+import { brandsApi } from '../../api/brandsApi';
+import type { BrandCreateDto, BrandOutputDto } from '../../types/dto';
+
+/**
+ * Encapsulates state management and Fetch API operations for art paint brands.
+ */
+export function useBrands() {
+    const [brands, setBrands] = useState<BrandOutputDto[]>([]);
+    const [loading, setLoading] = useState<boolean>(true);
+    const [submitting, setSubmitting] = useState<boolean>(false);
+    const [error, setError] = useState<string | null>(null);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+    const [editingBrand, setEditingBrand] = useState<BrandOutputDto | null>(null);
+    const [inspectedBrand, setInspectedBrand] = useState<BrandOutputDto | null>(null);
+
+    const clearFeedback = useCallback(() => {
+        setError(null);
+        setSuccessMessage(null);
+    }, []);
+
+    const loadBrands = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const data = await brandsApi.getAll();
+            setBrands(data);
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Failed to load brands.');
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadBrands();
+    }, [loadBrands]);
+
+    const startEdit = (brand: BrandOutputDto) => {
+        clearFeedback();
+        setEditingBrand(brand);
+    };
+
+    const cancelEdit = () => {
+        setEditingBrand(null);
+    };
+
+    const saveBrand = async (dto: BrandCreateDto, editingId: number | null): Promise<boolean> => {
+        clearFeedback();
+        setSubmitting(true);
+
+        try {
+            if (editingId !== null) {
+                const updated = await brandsApi.update(editingId, dto);
+                setBrands((prev) => prev.map((b) => (b.id === editingId ? updated : b)));
+                if (inspectedBrand?.id === editingId) {
+                    setInspectedBrand(updated);
+                }
+                setEditingBrand(null);
+                setSuccessMessage(`Brand #${updated.id} ("${updated.name}") updated successfully.`);
+            } else {
+                const created = await brandsApi.create(dto);
+                setBrands((prev) => [...prev, created]);
+                setSuccessMessage(`Brand #${created.id} ("${created.name}") created successfully.`);
+            }
+            return true;
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Failed to save brand.');
+            return false;
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const deleteBrandById = async (brand: BrandOutputDto) => {
+        if (!window.confirm(`Delete brand "${brand.name}" (ID: ${brand.id})?`)) {
+            return;
+        }
+
+        clearFeedback();
+        try {
+            await brandsApi.deleteById(brand.id);
+            setBrands((prev) => prev.filter((b) => b.id !== brand.id));
+            if (editingBrand?.id === brand.id) {
+                setEditingBrand(null);
+            }
+            if (inspectedBrand?.id === brand.id) {
+                setInspectedBrand(null);
+            }
+            setSuccessMessage(`Brand "${brand.name}" deleted.`);
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Failed to delete brand.');
+        }
+    };
+
+    const deleteAllBrands = async () => {
+        if (!window.confirm('Are you sure you want to delete ALL brands?')) {
+            return;
+        }
+
+        clearFeedback();
+        try {
+            await brandsApi.deleteAll();
+            setBrands([]);
+            setInspectedBrand(null);
+            setEditingBrand(null);
+            setSuccessMessage('All brands have been deleted.');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Failed to delete all brands.');
+        }
+    };
+
+    return {
+        brands,
+        loading,
+        submitting,
+        error,
+        setError,
+        successMessage,
+        clearFeedback,
+        editingBrand,
+        startEdit,
+        cancelEdit,
+        inspectedBrand,
+        setInspectedBrand,
+        loadBrands,
+        saveBrand,
+        deleteBrandById,
+        deleteAllBrands,
+    };
+}

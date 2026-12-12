@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using System.Net;
+using Microsoft.Extensions.Options;
 using PaintCatalogue_WebAPI.Utils;
 using PaintCatalogue_WebAPI.Options;
 using PaintCatalogue_WebAPI.Extensions;
@@ -41,5 +42,8 @@ public class CatalogueAccessMiddleware
         await _next(context);
     }
 
-    private static bool IsReadOnlyMethod(string method) => HttpMethods.IsGet(method);
+    private static bool IsReadOnlyMethod(string method) => HttpMethods.IsGet(method) || 
+                                                           HttpMethods.IsHead(method) ||
+                                                           HttpMethods.IsOptions(method) ||
+                                                           HttpMethods.IsTrace(method);
 }
