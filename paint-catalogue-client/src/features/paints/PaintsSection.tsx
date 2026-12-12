@@ -4,6 +4,7 @@ import { LookupByIdCard } from '../../components/LookupByIdCard';
 import { PaintForm } from './PaintForm';
 import { PaintsTable } from './PaintsTable';
 import { usePaints } from './usePaints';
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 
 interface PaintsSectionProps {
     initialBrandFilter: number | null;
@@ -35,6 +36,9 @@ export function PaintsSection({
         setInspectedPaint,
         refreshData,
         savePaint,
+        pendingConfirm,
+        confirmPendingAction,
+        cancelConfirm,
         deletePaintById,
         deleteAllPaints,
     } = usePaints(initialBrandFilter, onClearInitialBrandFilter);
@@ -100,10 +104,18 @@ export function PaintsSection({
                 selectedBrandFilter={selectedBrandFilter}
                 loading={loading}
                 onFilterChange={changeBrandFilter}
-                onRefresh={() => void refreshData()}
-                onDeleteAll={() => void deleteAllPaints()}
+                onRefresh={() => refreshData()}
+                onDeleteAll={deleteAllPaints}
                 onEdit={startEdit}
-                onDeleteById={(paint) => void deletePaintById(paint)}
+                onDeleteById={deletePaintById}
+            />
+
+            <ConfirmDialog
+                isOpen={pendingConfirm !== null}
+                title="Warning"
+                message={pendingConfirm?.message ?? ''}
+                onConfirm={() => confirmPendingAction()}
+                onCancel={cancelConfirm}
             />
         </section>
     );

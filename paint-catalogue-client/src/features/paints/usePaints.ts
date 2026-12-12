@@ -102,12 +102,26 @@ export function usePaints(
             setSubmitting(false);
         }
     };
+    
+    const [pendingConfirm, setPendingConfirm] = useState<{
+        message: string;
+        onConfirm: () => Promise<void>;
+    } | null>(null);
 
-    const deletePaintById = async (paint: PaintOutputDto) => {
-        if (!window.confirm(`Delete paint "${paint.fullTitle}" (ID: ${paint.id})?`)) {
+    const cancelConfirm = () => {
+        setPendingConfirm(null);
+    };
+
+    const confirmPendingAction = async () => {
+        if (!pendingConfirm) {
             return;
         }
+        const action = pendingConfirm.onConfirm;
+        setPendingConfirm(null);
+        await action();
+    };
 
+    const executeDeletePaintById = async (paint: PaintOutputDto) => {
         clearFeedback();
         try {
             await paintsApi.deleteById(paint.id);
@@ -124,11 +138,14 @@ export function usePaints(
         }
     };
 
-    const deleteAllPaints = async () => {
-        if (!window.confirm('Are you sure you want to delete ALL paints from the catalogue?')) {
-            return;
-        }
+    const deletePaintById = (paint: PaintOutputDto) => {
+        setPendingConfirm({
+            message: `Delete paint "${paint.fullTitle}" (ID: ${paint.id})?`,
+            onConfirm: () => executeDeletePaintById(paint),
+        });
+    };
 
+    const executeDeleteAllPaints = async () => {
         clearFeedback();
         try {
             await paintsApi.deleteAll();
@@ -139,6 +156,13 @@ export function usePaints(
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Failed to delete all paints.');
         }
+    };
+
+    const deleteAllPaints = () => {
+        setPendingConfirm({
+            message: 'Are you sure you want to delete ALL paints from the catalogue?',
+            onConfirm: executeDeleteAllPaints,
+        });
     };
 
     return {
@@ -159,6 +183,9 @@ export function usePaints(
         setInspectedPaint,
         refreshData: () => loadData(selectedBrandFilter),
         savePaint,
+        pendingConfirm,
+        confirmPendingAction,
+        cancelConfirm,
         deletePaintById,
         deleteAllPaints,
     };

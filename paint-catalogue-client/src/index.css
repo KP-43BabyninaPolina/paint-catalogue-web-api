@@ -322,3 +322,47 @@ th {
   color: #4b726e;
   margin: 0.5rem 0;
 }
+
+.modal-dialog {
+  width: min(100% - 2rem, 420px);
+  padding: 0;
+  background-color: #ffffff;
+  color: #132a2e;
+  border: 1px solid #99d5ce;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(19, 78, 74, 0.22);
+  overflow: hidden;
+}
+
+.modal-dialog::backdrop {
+  background-color: rgba(19, 42, 46, 0.55);
+}
+
+.modal-header {
+  background-color: #134e4a;
+  color: #fef9c3;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid #0f766e;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.modal-body {
+  margin: 0;
+  padding: 1.15rem 1.25rem;
+  color: #132a2e;
+  font-size: 0.95rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 1rem;
+  background-color: #f4fbfa;
+  border-top: 1px solid #e2f1ef;
+}

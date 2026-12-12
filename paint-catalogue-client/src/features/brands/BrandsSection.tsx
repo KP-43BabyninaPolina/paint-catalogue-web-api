@@ -4,6 +4,7 @@ import { LookupByIdCard } from '../../components/LookupByIdCard';
 import { BrandForm } from './BrandForm';
 import { BrandsTable } from './BrandsTable';
 import { useBrands } from './useBrands';
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 
 interface BrandsSectionProps {
     onViewBrandPaints: (brandId: number) => void;
@@ -28,6 +29,9 @@ export function BrandsSection({ onViewBrandPaints }: Readonly<BrandsSectionProps
         setInspectedBrand,
         loadBrands,
         saveBrand,
+        pendingConfirm,
+        confirmPendingAction,
+        cancelConfirm,
         deleteBrandById,
         deleteAllBrands,
     } = useBrands();
@@ -79,11 +83,19 @@ export function BrandsSection({ onViewBrandPaints }: Readonly<BrandsSectionProps
             <BrandsTable
                 brands={brands}
                 loading={loading}
-                onRefresh={() => void loadBrands()}
-                onDeleteAll={() => void deleteAllBrands()}
+                onRefresh={() => loadBrands()}
+                onDeleteAll={deleteAllBrands}
                 onViewBrandPaints={onViewBrandPaints}
                 onEdit={startEdit}
-                onDeleteById={(brand) => void deleteBrandById(brand)}
+                onDeleteById={deleteBrandById}
+            />
+
+            <ConfirmDialog
+                isOpen={pendingConfirm !== null}
+                title="Warning"
+                message={pendingConfirm?.message ?? ''}
+                onConfirm={() => confirmPendingAction()}
+                onCancel={cancelConfirm}
             />
         </section>
     );

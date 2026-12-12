@@ -73,11 +73,25 @@ export function useBrands() {
         }
     };
 
-    const deleteBrandById = async (brand: BrandOutputDto) => {
-        if (!window.confirm(`Delete brand "${brand.name}" (ID: ${brand.id})?`)) {
+    const [pendingConfirm, setPendingConfirm] = useState<{
+        message: string;
+        onConfirm: () => Promise<void>;
+    } | null>(null);
+
+    const cancelConfirm = () => {
+        setPendingConfirm(null);
+    };
+
+    const confirmPendingAction = async () => {
+        if (!pendingConfirm) {
             return;
         }
+        const action = pendingConfirm.onConfirm;
+        setPendingConfirm(null);
+        await action();
+    };
 
+    const executeDeleteBrandById = async (brand: BrandOutputDto) => {
         clearFeedback();
         try {
             await brandsApi.deleteById(brand.id);
@@ -94,11 +108,14 @@ export function useBrands() {
         }
     };
 
-    const deleteAllBrands = async () => {
-        if (!window.confirm('Are you sure you want to delete ALL brands?')) {
-            return;
-        }
+    const deleteBrandById = (brand: BrandOutputDto) => {
+        setPendingConfirm({
+            message: `Delete brand "${brand.name}" (ID: ${brand.id})?`,
+            onConfirm: () => executeDeleteBrandById(brand),
+        });
+    };
 
+    const executeDeleteAllBrands = async () => {
         clearFeedback();
         try {
             await brandsApi.deleteAll();
@@ -109,6 +126,13 @@ export function useBrands() {
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : 'Failed to delete all brands.');
         }
+    };
+
+    const deleteAllBrands = () => {
+        setPendingConfirm({
+            message: 'Are you sure you want to delete ALL brands?',
+            onConfirm: executeDeleteAllBrands,
+        });
     };
 
     return {
@@ -126,6 +150,9 @@ export function useBrands() {
         setInspectedBrand,
         loadBrands,
         saveBrand,
+        pendingConfirm,
+        confirmPendingAction,
+        cancelConfirm,
         deleteBrandById,
         deleteAllBrands,
     };
